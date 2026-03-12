@@ -1,0 +1,2138 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>ATD·ETL — Système de Traitement Bancaire</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+
+/* ═══════════════════════════════════════════════════════
+   TOKENS
+══════════════════════════════════════════════════════ */
+:root {
+  --bg:         #0e0f11;
+  --bg1:        #141518;
+  --bg2:        #1a1c20;
+  --bg3:        #21242a;
+  --border:     #2a2d34;
+  --border2:    #353940;
+  --acid:       #a8ff3e;
+  --acid2:      #c5ff72;
+  --acid-dim:   rgba(168,255,62,.08);
+  --acid-glow:  rgba(168,255,62,.18);
+  --text:       #e2e4e9;
+  --text2:      #8b909c;
+  --text3:      #4a4f5c;
+  --red:        #ff5252;
+  --red-dim:    rgba(255,82,82,.08);
+  --amber:      #ffc247;
+  --amber-dim:  rgba(255,194,71,.08);
+  --blue:       #5b9cf6;
+  --blue-dim:   rgba(91,156,246,.08);
+  --green:      #3ddc84;
+  --green-dim:  rgba(61,220,132,.08);
+  --r:          4px;
+  --nav-w:      58px;
+  --panel-w:    220px;
+  --font-display: 'Cormorant Garamond', Georgia, serif;
+  --font-mono:    'DM Mono', 'Courier New', monospace;
+}
+
+/* ═══════════════════════════════════════════════════════
+   RESET + BASE
+══════════════════════════════════════════════════════ */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{
+  font-family:var(--font-mono);
+  background:var(--bg);
+  color:var(--text);
+  font-size:13px;
+  line-height:1.55;
+  cursor:default;
+}
+::selection{background:var(--acid-glow);color:var(--acid)}
+
+/* Grain overlay */
+body::before{
+  content:'';
+  position:fixed;inset:0;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events:none;z-index:999;opacity:.4;
+}
+
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+::-webkit-scrollbar-thumb:hover{background:var(--text3)}
+
+/* ═══════════════════════════════════════════════════════
+   LAYOUT
+══════════════════════════════════════════════════════ */
+#shell{
+  display:grid;
+  grid-template-columns:var(--nav-w) var(--panel-w) 1fr;
+  height:100vh;
+  width:100vw;
+}
+
+/* ═══════════════════════════════════════════════════════
+   NAV RAIL
+══════════════════════════════════════════════════════ */
+#rail{
+  background:var(--bg1);
+  border-right:1px solid var(--border);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  padding:16px 0;
+  gap:4px;
+  z-index:10;
+}
+
+.rail-logo{
+  width:34px;height:34px;
+  background:var(--acid);
+  border-radius:var(--r);
+  display:flex;align-items:center;justify-content:center;
+  margin-bottom:20px;
+  flex-shrink:0;
+}
+.rail-logo svg{width:18px;height:18px}
+
+.rail-btn{
+  width:38px;height:38px;
+  display:flex;align-items:center;justify-content:center;
+  border-radius:var(--r);
+  cursor:pointer;
+  color:var(--text3);
+  transition:all .15s;
+  position:relative;
+  border:none;background:none;
+  font-size:16px;
+}
+.rail-btn:hover{background:var(--bg3);color:var(--text2)}
+.rail-btn.active{background:var(--acid-dim);color:var(--acid)}
+.rail-btn.active::before{
+  content:'';
+  position:absolute;
+  left:-1px;top:6px;bottom:6px;
+  width:2px;
+  background:var(--acid);
+  border-radius:0 2px 2px 0;
+  margin-left:1px;
+}
+.rail-btn[title]:hover::after{
+  content:attr(title);
+  position:absolute;
+  left:calc(100% + 10px);
+  background:var(--bg3);
+  border:1px solid var(--border2);
+  color:var(--text);
+  font-size:11px;
+  padding:4px 8px;
+  border-radius:var(--r);
+  white-space:nowrap;
+  z-index:100;
+  pointer-events:none;
+}
+
+.rail-spacer{flex:1}
+
+.health-pip{
+  width:6px;height:6px;border-radius:50%;
+  background:var(--text3);
+  transition:all .3s;
+  margin-bottom:8px;
+}
+.health-pip.up{background:var(--acid);box-shadow:0 0 8px var(--acid-glow)}
+.health-pip.down{background:var(--red)}
+
+/* ═══════════════════════════════════════════════════════
+   SIDE PANEL
+══════════════════════════════════════════════════════ */
+#panel{
+  background:var(--bg1);
+  border-right:1px solid var(--border);
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+}
+
+.panel-head{
+  padding:20px 16px 16px;
+  border-bottom:1px solid var(--border);
+  flex-shrink:0;
+}
+.panel-title{
+  font-family:var(--font-display);
+  font-size:1.25rem;
+  font-weight:600;
+  color:var(--text);
+  letter-spacing:.01em;
+  display:block;
+}
+.panel-sub{
+  font-size:10px;
+  letter-spacing:.12em;
+  text-transform:uppercase;
+  color:var(--text3);
+  margin-top:2px;
+  display:block;
+}
+
+.panel-body{
+  flex:1;
+  overflow-y:auto;
+  padding:12px 8px;
+}
+
+.pnav-group{
+  margin-bottom:20px;
+}
+.pnav-label{
+  font-size:9px;
+  letter-spacing:.18em;
+  text-transform:uppercase;
+  color:var(--text3);
+  padding:0 8px;
+  margin-bottom:4px;
+  display:block;
+}
+.pnav-item{
+  display:flex;align-items:center;gap:8px;
+  padding:7px 8px;
+  border-radius:var(--r);
+  cursor:pointer;
+  color:var(--text2);
+  font-size:12px;
+  transition:all .12s;
+  user-select:none;
+}
+.pnav-item:hover{background:var(--bg3);color:var(--text)}
+.pnav-item.active{
+  background:var(--acid-dim);
+  color:var(--acid);
+  border:1px solid rgba(168,255,62,.15);
+}
+.pnav-item .ico{
+  width:14px;
+  font-size:13px;
+  display:flex;align-items:center;justify-content:center;
+  flex-shrink:0;
+}
+.pnav-badge{
+  margin-left:auto;
+  font-size:9px;
+  background:var(--bg3);
+  color:var(--text3);
+  padding:1px 5px;
+  border-radius:10px;
+  border:1px solid var(--border);
+}
+.pnav-item.active .pnav-badge{
+  background:var(--acid-dim);
+  color:var(--acid);
+  border-color:rgba(168,255,62,.2);
+}
+
+.panel-stats{
+  margin-top:auto;
+  padding:12px 8px;
+  border-top:1px solid var(--border);
+  flex-shrink:0;
+}
+.pstat-row{
+  display:flex;justify-content:space-between;align-items:baseline;
+  padding:4px 0;
+}
+.pstat-k{font-size:10px;color:var(--text3);letter-spacing:.06em}
+.pstat-v{font-size:12px;color:var(--text2);font-weight:500}
+.pstat-v.hi{color:var(--acid)}
+
+/* ═══════════════════════════════════════════════════════
+   CONTENT AREA
+══════════════════════════════════════════════════════ */
+#content{
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+  background:var(--bg);
+}
+
+/* Top bar */
+.topbar{
+  height:48px;
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;
+  padding:0 24px;
+  gap:12px;
+  flex-shrink:0;
+  background:var(--bg1);
+}
+.topbar-crumb{
+  display:flex;align-items:center;gap:6px;
+  font-size:11px;
+  color:var(--text3);
+  letter-spacing:.06em;
+}
+.topbar-crumb span{color:var(--text2)}
+.topbar-sep{color:var(--text3);font-size:10px}
+
+.topbar-actions{margin-left:auto;display:flex;gap:8px;align-items:center}
+
+/* Views */
+.view{display:none;flex:1;overflow-y:auto;flex-direction:column}
+.view.active{display:flex}
+
+/* ═══════════════════════════════════════════════════════
+   VIEW: DASHBOARD
+══════════════════════════════════════════════════════ */
+.dash-hero{
+  padding:32px 32px 24px;
+  border-bottom:1px solid var(--border);
+  background:var(--bg1);
+  position:relative;
+  overflow:hidden;
+}
+.dash-hero::after{
+  content:'ATD';
+  position:absolute;
+  right:-10px;top:-20px;
+  font-family:var(--font-display);
+  font-size:9rem;
+  font-weight:700;
+  color:var(--border);
+  pointer-events:none;
+  line-height:1;
+  letter-spacing:-.05em;
+}
+.dash-hero h1{
+  font-family:var(--font-display);
+  font-size:2rem;
+  font-weight:600;
+  letter-spacing:-.01em;
+  position:relative;
+  z-index:1;
+}
+.dash-hero h1 em{
+  font-style:normal;
+  color:var(--acid);
+}
+.dash-hero p{
+  color:var(--text2);
+  font-size:12px;
+  margin-top:6px;
+  position:relative;z-index:1;
+}
+
+.kpi-row{
+  display:grid;
+  grid-template-columns:repeat(5,1fr);
+  border-bottom:1px solid var(--border);
+}
+.kpi{
+  padding:20px 24px;
+  border-right:1px solid var(--border);
+  position:relative;
+}
+.kpi:last-child{border-right:none}
+.kpi-val{
+  font-family:var(--font-display);
+  font-size:2.2rem;
+  font-weight:700;
+  line-height:1;
+  color:var(--text);
+}
+.kpi.acid  .kpi-val{color:var(--acid)}
+.kpi.green .kpi-val{color:var(--green)}
+.kpi.amber .kpi-val{color:var(--amber)}
+.kpi.red   .kpi-val{color:var(--red)}
+.kpi.blue  .kpi-val{color:var(--blue)}
+.kpi-lbl{
+  font-size:9px;
+  letter-spacing:.16em;
+  text-transform:uppercase;
+  color:var(--text3);
+  margin-top:8px;
+}
+.kpi-bar{
+  position:absolute;
+  bottom:0;left:0;right:0;height:2px;
+}
+.kpi.acid  .kpi-bar{background:var(--acid)}
+.kpi.green .kpi-bar{background:var(--green)}
+.kpi.amber .kpi-bar{background:var(--amber)}
+.kpi.red   .kpi-bar{background:var(--red)}
+.kpi.blue  .kpi-bar{background:var(--blue)}
+
+.section{padding:24px 32px}
+.section-hd{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:16px;
+}
+.section-title{
+  font-size:10px;
+  letter-spacing:.18em;
+  text-transform:uppercase;
+  color:var(--text2);
+}
+
+/* ═══════════════════════════════════════════════════════
+   DATA TABLE
+══════════════════════════════════════════════════════ */
+.tbl-wrap{
+  border:1px solid var(--border);
+  border-radius:var(--r);
+  overflow:hidden;
+}
+.tbl-scroll{overflow-x:auto}
+table.dt{
+  width:100%;
+  border-collapse:collapse;
+  font-size:12px;
+}
+table.dt th{
+  font-size:9px;
+  letter-spacing:.14em;
+  text-transform:uppercase;
+  color:var(--text3);
+  text-align:left;
+  padding:9px 14px;
+  background:var(--bg2);
+  border-bottom:1px solid var(--border);
+  white-space:nowrap;
+  font-weight:500;
+}
+table.dt td{
+  padding:9px 14px;
+  border-bottom:1px solid rgba(42,45,52,.6);
+  vertical-align:middle;
+  max-width:200px;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+table.dt tr:last-child td{border-bottom:none}
+table.dt tbody tr{transition:background .1s;cursor:pointer}
+table.dt tbody tr:hover td{background:rgba(255,255,255,.018)}
+.col-id{color:var(--text3);font-size:11px}
+.col-mono{font-family:var(--font-mono);font-size:11px}
+.col-dim{color:var(--text2);font-size:11px}
+
+/* ═══════════════════════════════════════════════════════
+   BADGES
+══════════════════════════════════════════════════════ */
+.badge{
+  display:inline-flex;align-items:center;
+  font-size:9px;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  padding:2px 7px;
+  border-radius:2px;
+  font-weight:500;
+  white-space:nowrap;
+}
+.b-green {background:var(--green-dim);color:var(--green);border:1px solid rgba(61,220,132,.18)}
+.b-amber {background:var(--amber-dim);color:var(--amber);border:1px solid rgba(255,194,71,.18)}
+.b-red   {background:var(--red-dim);  color:var(--red);  border:1px solid rgba(255,82,82,.18)}
+.b-blue  {background:var(--blue-dim); color:var(--blue); border:1px solid rgba(91,156,246,.18)}
+.b-acid  {background:var(--acid-dim); color:var(--acid); border:1px solid rgba(168,255,62,.18)}
+.b-dim   {background:var(--bg3);color:var(--text3);border:1px solid var(--border)}
+
+/* ═══════════════════════════════════════════════════════
+   BUTTONS
+══════════════════════════════════════════════════════ */
+.btn{
+  font-family:var(--font-mono);
+  font-size:10px;
+  letter-spacing:.1em;
+  text-transform:uppercase;
+  border:none;border-radius:var(--r);
+  padding:7px 16px;
+  cursor:pointer;
+  transition:all .15s;
+  display:inline-flex;align-items:center;gap:6px;
+  white-space:nowrap;
+}
+.btn-acid{background:var(--acid);color:var(--bg);font-weight:500}
+.btn-acid:hover{background:var(--acid2)}
+.btn-acid:disabled{opacity:.35;cursor:not-allowed}
+.btn-ghost{background:none;border:1px solid var(--border);color:var(--text2)}
+.btn-ghost:hover{border-color:var(--border2);color:var(--text);background:var(--bg3)}
+.btn-danger{background:var(--red-dim);border:1px solid rgba(255,82,82,.2);color:var(--red)}
+.btn-danger:hover{background:rgba(255,82,82,.15)}
+.btn-xs{padding:4px 10px;font-size:9px}
+.btn-sm{padding:5px 12px}
+
+/* ═══════════════════════════════════════════════════════
+   FORM CONTROLS
+══════════════════════════════════════════════════════ */
+.field{display:flex;flex-direction:column;gap:5px;flex:1}
+.flabel{
+  font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--text3)
+}
+.finput{
+  background:var(--bg2);
+  border:1px solid var(--border);
+  border-radius:var(--r);
+  color:var(--text);
+  font-family:var(--font-mono);
+  font-size:12px;
+  padding:7px 11px;
+  outline:none;
+  transition:border-color .15s;
+  width:100%;
+}
+.finput:focus{border-color:var(--acid)}
+.finput::placeholder{color:var(--text3)}
+select.finput{cursor:pointer;appearance:none;
+  background-image:url("data:image/svg+xml,%3Csvg width='10' height='6' viewBox='0 0 10 6' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1L5 5L9 1' stroke='%234a4f5c' stroke-width='1.5'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 10px center;
+  padding-right:28px;
+}
+.frow{display:flex;gap:10px;align-items:flex-end}
+
+/* ═══════════════════════════════════════════════════════
+   VIEW: UPLOAD
+══════════════════════════════════════════════════════ */
+.upload-stage{
+  display:grid;
+  grid-template-columns:1fr 340px;
+  gap:0;
+  flex:1;
+  min-height:0;
+}
+.upload-left{
+  padding:32px;
+  border-right:1px solid var(--border);
+  overflow-y:auto;
+}
+.upload-right{
+  padding:24px;
+  overflow-y:auto;
+  background:var(--bg1);
+}
+
+.dropzone{
+  border:1px dashed var(--border2);
+  border-radius:8px;
+  background:var(--bg1);
+  padding:72px 40px;
+  text-align:center;
+  cursor:pointer;
+  transition:all .2s;
+  position:relative;
+  overflow:hidden;
+}
+.dropzone::before{
+  content:'';
+  position:absolute;inset:0;
+  background:
+    linear-gradient(var(--border) 1px,transparent 1px),
+    linear-gradient(90deg,var(--border) 1px,transparent 1px);
+  background-size:40px 40px;
+  opacity:.3;
+  pointer-events:none;
+}
+.dropzone input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.dropzone:hover,.dropzone.drag-over{
+  border-color:var(--acid);
+  background:var(--acid-dim);
+}
+.dropzone:hover::before,.dropzone.drag-over::before{opacity:.5}
+.dz-icon{
+  font-size:2.8rem;
+  display:block;
+  margin-bottom:14px;
+  filter:grayscale(1);
+  transition:filter .2s;
+  position:relative;z-index:1;
+}
+.dropzone:hover .dz-icon{filter:none}
+.dz-h{
+  font-family:var(--font-display);
+  font-size:1.4rem;
+  font-weight:500;
+  display:block;
+  margin-bottom:6px;
+  position:relative;z-index:1;
+}
+.dz-p{color:var(--text2);font-size:11px;position:relative;z-index:1}
+
+/* Scanner animation */
+.scan-line{
+  position:absolute;
+  left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--acid),transparent);
+  animation:scan 2.5s linear infinite;
+  opacity:0;
+  pointer-events:none;
+}
+.scanning .scan-line{opacity:1}
+@keyframes scan{0%{top:-2px;opacity:0}5%{opacity:1}95%{opacity:1}100%{top:100%;opacity:0}}
+
+.file-pill{
+  display:flex;align-items:center;gap:10px;
+  background:var(--bg2);
+  border:1px solid var(--border);
+  border-radius:var(--r);
+  padding:10px 14px;
+  margin-top:14px;
+}
+.file-pill-name{font-size:12px;font-weight:500;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file-pill-size{font-size:10px;color:var(--text3);white-space:nowrap}
+
+.upload-log{
+  margin-top:20px;
+  border:1px solid var(--border);
+  border-radius:var(--r);
+  overflow:hidden;
+}
+.log-head{
+  background:var(--bg2);
+  padding:7px 14px;
+  font-size:9px;
+  letter-spacing:.14em;
+  text-transform:uppercase;
+  color:var(--text3);
+  border-bottom:1px solid var(--border);
+}
+.log-body{
+  background:var(--bg);
+  padding:12px 14px;
+  font-size:11px;
+  min-height:60px;
+  max-height:200px;
+  overflow-y:auto;
+  display:flex;flex-direction:column;gap:3px;
+}
+.log-line{display:flex;gap:8px}
+.log-ts{color:var(--text3);flex-shrink:0}
+.log-ok{color:var(--acid)}
+.log-err{color:var(--red)}
+.log-info{color:var(--text2)}
+.log-spinner{
+  display:inline-block;
+  animation:spin .7s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.upload-info-card{
+  background:var(--bg2);
+  border:1px solid var(--border);
+  border-radius:var(--r);
+  overflow:hidden;
+  margin-bottom:12px;
+}
+.uic-head{
+  padding:8px 14px;
+  background:var(--bg3);
+  font-size:9px;
+  letter-spacing:.14em;
+  text-transform:uppercase;
+  color:var(--text3);
+  border-bottom:1px solid var(--border);
+}
+.uic-body{padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.uic-row{display:flex;justify-content:space-between;align-items:baseline}
+.uic-k{font-size:10px;color:var(--text3)}
+.uic-v{font-size:11px;color:var(--text2)}
+.uic-v.hi{color:var(--acid);font-weight:500}
+
+/* Progress */
+.prog-wrap{margin-top:10px}
+.prog-track{height:2px;background:var(--border);border-radius:1px;overflow:hidden;position:relative}
+.prog-fill{height:100%;border-radius:1px;transition:width .4s ease}
+.prog-indeterminate{
+  width:40%;
+  background:var(--acid);
+  animation:indeterminate 1.5s ease infinite;
+}
+@keyframes indeterminate{0%{transform:translateX(-150%)}100%{transform:translateX(350%)}}
+.prog-done{width:100%;background:var(--green)}
+.prog-fail{width:100%;background:var(--red)}
+
+/* ═══════════════════════════════════════════════════════
+   VIEW: DOCUMENTS
+══════════════════════════════════════════════════════ */
+.docs-toolbar{
+  padding:16px 32px;
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:12px;
+  background:var(--bg1);
+  flex-shrink:0;
+}
+
+/* ═══════════════════════════════════════════════════════
+   VIEW: SEARCH
+══════════════════════════════════════════════════════ */
+.search-bar{
+  padding:20px 32px;
+  border-bottom:1px solid var(--border);
+  background:var(--bg1);
+  flex-shrink:0;
+}
+.search-results{padding:24px 32px;flex:1;overflow-y:auto}
+
+/* ═══════════════════════════════════════════════════════
+   VIEW: RECONCILIATION
+══════════════════════════════════════════════════════ */
+.rec-toolbar{
+  padding:16px 32px;
+  border-bottom:1px solid var(--border);
+  background:var(--bg1);
+  display:flex;gap:10px;align-items:flex-end;
+  flex-shrink:0;
+}
+.rec-summary-bar{
+  display:grid;grid-template-columns:repeat(4,1fr);
+  border-bottom:1px solid var(--border);
+  flex-shrink:0;
+}
+.rsb-cell{
+  padding:16px 24px;
+  border-right:1px solid var(--border);
+}
+.rsb-cell:last-child{border-right:none}
+.rsb-val{
+  font-family:var(--font-display);
+  font-size:1.8rem;
+  font-weight:700;
+  line-height:1;
+  color:var(--text);
+}
+.rsb-cell.acid .rsb-val{color:var(--acid)}
+.rsb-cell.green .rsb-val{color:var(--green)}
+.rsb-cell.red   .rsb-val{color:var(--red)}
+.rsb-cell.blue  .rsb-val{color:var(--blue)}
+.rsb-lbl{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--text3);margin-top:6px}
+.rsb-bar{height:2px;margin-top:8px;background:var(--border);border-radius:1px;overflow:hidden}
+.rsb-fill{height:100%;border-radius:1px;transition:width .8s ease}
+.rsb-cell.acid .rsb-fill{background:var(--acid)}
+.rsb-cell.green .rsb-fill{background:var(--green)}
+
+.rec-list{padding:20px 32px;flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+
+/* Match card — collapsed by default, expands on click */
+.match-card{
+  border:1px solid var(--border);
+  border-radius:var(--r);
+  overflow:hidden;
+  transition:border-color .15s;
+  background:var(--bg1);
+  cursor:pointer;
+}
+.match-card:hover{border-color:var(--border2)}
+.match-card.open{border-color:var(--border2)}
+.match-card.strength-3{border-left:2px solid var(--green)}
+.match-card.strength-2{border-left:2px solid var(--amber)}
+.match-card.strength-1{border-left:2px solid var(--text3)}
+
+/* Collapsed header — always visible */
+.match-header{
+  display:flex;align-items:center;gap:12px;
+  padding:11px 16px;
+  user-select:none;
+}
+.match-header:hover{background:rgba(255,255,255,.015)}
+.match-chevron{
+  color:var(--text3);
+  font-size:10px;
+  transition:transform .2s ease;
+  flex-shrink:0;
+  width:14px;
+  text-align:center;
+}
+.match-card.open .match-chevron{transform:rotate(90deg)}
+.mh-atd{
+  font-family:var(--font-mono);
+  font-size:11px;
+  color:var(--text);
+  min-width:130px;
+}
+.mh-name{
+  font-size:12px;
+  color:var(--text2);
+  flex:1;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.mh-page{
+  font-size:9px;
+  color:var(--text3);
+  white-space:nowrap;
+}
+.mh-flags{display:flex;gap:4px;flex-shrink:0}
+
+/* Expandable body */
+.match-body{
+  display:none;
+  border-top:1px solid var(--border);
+}
+.match-card.open .match-body{display:block}
+
+.match-grid{
+  display:grid;
+  grid-template-columns:1fr 44px 1fr;
+  align-items:stretch;
+}
+.match-side{padding:14px 18px}
+.match-side.left{border-right:1px solid var(--border)}
+.match-divider{
+  display:flex;align-items:center;justify-content:center;
+  background:var(--bg);
+  border-right:1px solid var(--border);
+  color:var(--text3);
+  font-size:16px;
+}
+.match-src{
+  font-size:9px;
+  letter-spacing:.14em;
+  text-transform:uppercase;
+  color:var(--text3);
+  margin-bottom:8px;
+  display:flex;align-items:center;justify-content:space-between;
+}
+.match-fields{display:flex;flex-direction:column;gap:6px}
+.mf-row{display:flex;gap:8px;align-items:baseline}
+.mf-k{font-size:9px;color:var(--text3);width:72px;flex-shrink:0;letter-spacing:.06em}
+.mf-v{font-size:12px;color:var(--text);font-family:var(--font-mono)}
+.mf-v.hi{color:var(--acid)}
+.mf-indicator{
+  width:6px;height:6px;border-radius:50%;flex-shrink:0;margin-left:auto;
+}
+.mf-indicator.on{background:var(--acid);box-shadow:0 0 5px var(--acid-glow)}
+.mf-indicator.off{background:var(--border2)}
+
+.match-footer{
+  background:var(--bg);
+  border-top:1px solid var(--border);
+  padding:8px 18px;
+  display:flex;align-items:center;gap:10px;
+}
+.mf-flags{display:flex;gap:5px}
+.mf-flag{
+  font-size:9px;
+  padding:2px 7px;
+  border-radius:2px;
+  letter-spacing:.06em;
+}
+.mf-flag.on {background:var(--acid-dim);color:var(--acid);border:1px solid rgba(168,255,62,.2)}
+.mf-flag.off{background:var(--bg3);color:var(--text3);border:1px solid var(--border)}
+.strength-dots{display:flex;gap:3px;margin-left:auto}
+.sd{width:8px;height:8px;border-radius:1px;background:var(--border)}
+.sd.on-3{background:var(--green)}
+.sd.on-2{background:var(--amber)}
+.sd.on-1{background:var(--text3)}
+
+
+/* ═══════════════════════════════════════════════════════
+   MODAL
+══════════════════════════════════════════════════════ */
+.overlay{
+  display:none;
+  position:fixed;inset:0;
+  background:rgba(0,0,0,.75);
+  z-index:200;
+  align-items:center;justify-content:center;
+  backdrop-filter:blur(4px);
+}
+.overlay.open{display:flex;animation:fadeIn .15s ease}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.modal{
+  background:var(--bg1);
+  border:1px solid var(--border2);
+  border-radius:8px;
+  width:92vw;max-width:900px;
+  max-height:88vh;
+  display:flex;flex-direction:column;
+  animation:scaleIn .15s ease;
+}
+@keyframes scaleIn{from{transform:scale(.97);opacity:0}to{transform:none;opacity:1}}
+.modal-hd{
+  padding:16px 22px;
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+  flex-shrink:0;
+}
+.modal-hd-title{
+  font-family:var(--font-display);
+  font-size:1.15rem;
+  font-weight:600;
+}
+.modal-close{
+  background:none;border:none;color:var(--text3);font-size:16px;
+  cursor:pointer;transition:color .15s;
+  width:26px;height:26px;display:flex;align-items:center;justify-content:center;
+  border-radius:var(--r);
+}
+.modal-close:hover{background:var(--bg3);color:var(--text)}
+.modal-bd{padding:20px 22px;overflow-y:auto;flex:1}
+.modal-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px}
+.detail-block{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:14px 16px}
+.detail-block-title{
+  font-size:9px;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--text3);margin-bottom:10px;
+}
+.detail-row{display:flex;gap:8px;margin-bottom:6px;align-items:baseline}
+.detail-row:last-child{margin-bottom:0}
+.dk{font-size:10px;color:var(--text3);width:90px;flex-shrink:0}
+.dv{font-size:12px;color:var(--text2);overflow:hidden;text-overflow:ellipsis}
+.error-box{
+  background:var(--red-dim);
+  border:1px solid rgba(255,82,82,.2);
+  border-radius:var(--r);
+  padding:10px 14px;
+  font-size:11px;
+  color:var(--red);
+  margin-bottom:16px;
+}
+
+/* ═══════════════════════════════════════════════════════
+   STATES
+══════════════════════════════════════════════════════ */
+.empty-state{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:80px 20px;
+  text-align:center;
+  gap:10px;
+}
+.empty-icon{font-size:2.5rem;opacity:.2}
+.empty-title{font-family:var(--font-display);font-size:1.1rem;color:var(--text2)}
+.empty-sub{font-size:11px;color:var(--text3)}
+.loading-state{
+  display:flex;align-items:center;justify-content:center;
+  padding:60px;
+  gap:10px;
+  color:var(--text3);
+  font-size:11px;
+}
+.spinner{
+  width:14px;height:14px;
+  border:1.5px solid var(--border);
+  border-top-color:var(--acid);
+  border-radius:50%;
+  animation:spin .7s linear infinite;
+}
+
+/* ═══════════════════════════════════════════════════════
+   VIEW: WATCHER
+══════════════════════════════════════════════════════ */
+.watcher-hero{
+  padding:28px 32px;
+  border-bottom:1px solid var(--border);
+  display:grid;
+  grid-template-columns:1fr auto;
+  gap:20px;
+  align-items:center;
+  background:var(--bg1);
+  flex-shrink:0;
+}
+.watcher-status-pill{
+  display:flex;align-items:center;gap:10px;
+  padding:10px 18px;
+  border-radius:var(--r);
+  border:1px solid var(--border);
+  background:var(--bg2);
+  transition:all .3s;
+}
+.watcher-status-pill.running{
+  border-color:rgba(168,255,62,.3);
+  background:var(--acid-dim);
+}
+.watcher-status-pill.running .ws-dot{
+  background:var(--acid);
+  box-shadow:0 0 8px var(--acid-glow);
+  animation:wpulse 2s ease infinite;
+}
+@keyframes wpulse{0%,100%{opacity:1}50%{opacity:.4}}
+.ws-dot{width:8px;height:8px;border-radius:50%;background:var(--text3);flex-shrink:0;transition:all .3s}
+.ws-label{font-size:11px;font-weight:500}
+.watcher-status-pill.running .ws-label{color:var(--acid)}
+.ws-sub{font-size:10px;color:var(--text3)}
+
+.watcher-body{padding:24px 32px;flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:20px}
+
+.watcher-config-card{
+  background:var(--bg1);
+  border:1px solid var(--border);
+  border-radius:var(--r);
+  overflow:hidden;
+}
+.wcc-head{
+  padding:10px 16px;
+  background:var(--bg2);
+  border-bottom:1px solid var(--border);
+  font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--text3);
+}
+.wcc-body{padding:16px}
+
+.watcher-log{
+  background:var(--bg1);
+  border:1px solid var(--border);
+  border-radius:var(--r);
+  overflow:hidden;
+  flex:1;min-height:200px;
+}
+.wl-head{
+  padding:10px 16px;
+  background:var(--bg2);
+  border-bottom:1px solid var(--border);
+  font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--text3);
+  display:flex;align-items:center;justify-content:space-between;
+}
+.wl-body{
+  padding:12px 16px;
+  font-family:var(--font-mono);
+  font-size:11px;
+  min-height:120px;max-height:280px;
+  overflow-y:auto;
+  display:flex;flex-direction:column;gap:4px;
+}
+.wl-entry{display:flex;gap:10px}
+.wl-time{color:var(--text3);flex-shrink:0;font-size:10px}
+.wl-text{color:var(--text2)}
+.wl-text.ok{color:var(--acid)}
+.wl-text.err{color:var(--red)}
+.wl-text.skip{color:var(--amber)}
+
+.watcher-stats-row{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:12px;
+}
+.wstat{
+  background:var(--bg1);
+  border:1px solid var(--border);
+  border-radius:var(--r);
+  padding:16px 18px;
+}
+.wstat-val{
+  font-family:'Cormorant Garamond',serif;
+  font-size:2rem;font-weight:700;line-height:1;
+  color:var(--text);margin-bottom:4px;
+}
+.wstat-lbl{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--text3)}
+
+/* ═══════════════════════════════════════════════════════
+   TOAST
+══════════════════════════════════════════════════════ */
+#toast{
+  position:fixed;bottom:20px;right:20px;
+  font-size:11px;
+  padding:10px 16px;
+  border-radius:var(--r);
+  background:var(--bg3);
+  border:1px solid var(--border2);
+  z-index:500;display:none;
+  animation:toastUp .18s ease;
+  max-width:360px;
+}
+#toast.ok {border-color:rgba(168,255,62,.3);color:var(--acid)}
+#toast.err{border-color:rgba(255,82,82,.3);color:var(--red)}
+@keyframes toastUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* ═══════════════════════════════════════════════════════
+   UTILS
+══════════════════════════════════════════════════════ */
+.mt8{margin-top:8px}
+.mt12{margin-top:12px}
+.mt16{margin-top:16px}
+.mt24{margin-top:24px}
+.mb12{margin-bottom:12px}
+.mb16{margin-bottom:16px}
+.flex-row{display:flex;gap:10px;align-items:center}
+.ml-auto{margin-left:auto}
+.muted{color:var(--text2)}
+.dimmed{color:var(--text3)}
+.mono{font-family:var(--font-mono)}
+
+</style>
+</head>
+<body>
+
+<div id="shell">
+
+  <!-- ═══ RAIL ═════════════════════════════════════════ -->
+  <nav id="rail">
+    <div class="rail-logo">
+      <svg viewBox="0 0 18 18" fill="none">
+        <rect x="2" y="2" width="6" height="6" fill="#0e0f11"/>
+        <rect x="10" y="2" width="6" height="6" fill="#0e0f11"/>
+        <rect x="2" y="10" width="6" height="6" fill="#0e0f11"/>
+        <rect x="10" y="10" width="6" height="3" fill="#0e0f11"/>
+      </svg>
+    </div>
+
+    <button class="rail-btn active" data-view="dashboard" title="Tableau de bord">⊞</button>
+    <button class="rail-btn" data-view="upload"    title="Importer PDF">↑</button>
+    <button class="rail-btn" data-view="documents" title="Documents">▤</button>
+    <button class="rail-btn" data-view="search"    title="Rechercher">⌕</button>
+    <button class="rail-btn" data-view="reconcile" title="Rapprochement">⇌</button>
+    <button class="rail-btn" data-view="watcher"   title="Surveillance auto">⟳</button>
+
+    <div class="rail-spacer"></div>
+    <div class="health-pip" id="health-pip" title="Statut API"></div>
+  </nav>
+
+  <!-- ═══ SIDE PANEL ═══════════════════════════════════ -->
+  <aside id="panel">
+    <div class="panel-head">
+      <span class="panel-title">ATD·ETL</span>
+      <span class="panel-sub">Traitement bancaire</span>
+    </div>
+    <div class="panel-body">
+      <div class="pnav-group">
+        <span class="pnav-label">Principal</span>
+        <div class="pnav-item active" data-view="dashboard">
+          <span class="ico">⊞</span> Tableau de bord
+        </div>
+        <div class="pnav-item" data-view="upload">
+          <span class="ico">↑</span> Importer PDF
+        </div>
+      </div>
+      <div class="pnav-group">
+        <span class="pnav-label">Documents</span>
+        <div class="pnav-item" data-view="documents">
+          <span class="ico">▤</span> Tous les documents
+          <span class="pnav-badge" id="pnav-docs-count">—</span>
+        </div>
+        <div class="pnav-item" data-view="search">
+          <span class="ico">⌕</span> Rechercher
+        </div>
+      </div>
+      <div class="pnav-group">
+        <span class="pnav-label">Rapprochement</span>
+        <div class="pnav-item" data-view="reconcile">
+          <span class="ico">⇌</span> Rapprochement
+        </div>
+      </div>
+      <div class="pnav-group">
+        <span class="pnav-label">Automatisation</span>
+        <div class="pnav-item" data-view="watcher">
+          <span class="ico">⟳</span> Surveillance dossier
+          <span class="pnav-badge" id="pnav-watcher-badge">OFF</span>
+        </div>
+      </div>
+    </div>
+    <div class="panel-stats">
+      <div class="pstat-row">
+        <span class="pstat-k">Documents</span>
+        <span class="pstat-v hi" id="ps-docs">—</span>
+      </div>
+      <div class="pstat-row">
+        <span class="pstat-k">Complétés</span>
+        <span class="pstat-v" id="ps-done">—</span>
+      </div>
+
+      <div class="pstat-row" id="ps-api-row">
+        <span class="pstat-k">API</span>
+        <span class="pstat-v" id="ps-api" style="color:var(--text3)">—</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ═══ CONTENT ══════════════════════════════════════ -->
+  <div id="content">
+
+    <!-- Top bar -->
+    <div class="topbar">
+      <div class="topbar-crumb">
+        <span>ATD·ETL</span>
+        <span class="topbar-sep">/</span>
+        <span id="topbar-page">Tableau de bord</span>
+      </div>
+      <div class="topbar-actions">
+        <span id="topbar-status" class="dimmed" style="font-size:10px;letter-spacing:.08em"></span>
+      </div>
+    </div>
+
+    <!-- ── VIEW: DASHBOARD ──────────────────────────── -->
+    <div id="v-dashboard" class="view active">
+      <div class="dash-hero">
+        <h1>Tableau de <em>bord</em></h1>
+        <p>Système OCR de traitement des Avis de Tiers Détenteur</p>
+      </div>
+      <div class="kpi-row" id="kpi-row">
+        <div class="kpi acid"><div class="kpi-val" id="kd-docs">—</div><div class="kpi-lbl">Documents total</div><div class="kpi-bar"></div></div>
+        <div class="kpi green"><div class="kpi-val" id="kd-done">—</div><div class="kpi-lbl">Complétés</div><div class="kpi-bar"></div></div>
+        <div class="kpi amber"><div class="kpi-val" id="kd-proc">—</div><div class="kpi-lbl">En cours</div><div class="kpi-bar"></div></div>
+        <div class="kpi red"><div class="kpi-val" id="kd-fail">—</div><div class="kpi-lbl">Échoués</div><div class="kpi-bar"></div></div>
+      </div>
+      <div class="section" style="flex:1;overflow-y:auto">
+        <div class="section-hd">
+          <span class="section-title">Documents récents</span>
+          <button class="btn btn-ghost btn-xs" onclick="loadDashboard()">↻ Actualiser</button>
+        </div>
+        <div id="dash-docs-wrap"><div class="loading-state"><div class="spinner"></div> Chargement…</div></div>
+      </div>
+    </div>
+
+    <!-- ── VIEW: UPLOAD ─────────────────────────────── -->
+    <div id="v-upload" class="view">
+      <div class="upload-stage">
+        <div class="upload-left">
+          <div style="margin-bottom:20px">
+            <div class="section-title mb12">Importation de fichier PDF</div>
+          </div>
+          <div class="dropzone" id="dropzone">
+            <input type="file" id="file-input" accept=".pdf"/>
+            <div class="scan-line" id="scan-line"></div>
+            <span class="dz-icon">⊕</span>
+            <span class="dz-h">Déposer un fichier PDF</span>
+            <p class="dz-p">ou cliquer pour parcourir · max 200 Mo</p>
+          </div>
+          <div id="file-pill-wrap"></div>
+          <div style="display:flex;gap:10px;align-items:center;margin-top:18px">
+            <button class="btn btn-acid" id="upload-btn" disabled onclick="doUpload()">
+              ↑ Lancer le traitement
+            </button>
+            <span class="dimmed" id="upload-hint" style="font-size:10px;letter-spacing:.06em">Sélectionner un PDF</span>
+          </div>
+          <div id="upload-log" style="display:none" class="upload-log mt16">
+            <div class="log-head">Journal de traitement</div>
+            <div class="log-body" id="log-body"></div>
+          </div>
+        </div>
+        <div class="upload-right">
+          <div class="upload-info-card mb12">
+            <div class="uic-head">Résultat du traitement</div>
+            <div class="uic-body" id="result-card">
+              <div class="dimmed" style="font-size:11px">En attente d'un fichier…</div>
+            </div>
+          </div>
+          <div class="upload-info-card">
+            <div class="uic-head">Pipeline OCR — Étapes</div>
+            <div class="uic-body">
+              <div class="uic-row"><span class="uic-k">1. PDF → Images</span><span class="uic-v" id="st1">—</span></div>
+              <div class="uic-row"><span class="uic-k">2. Prétraitement</span><span class="uic-v" id="st2">—</span></div>
+              <div class="uic-row"><span class="uic-k">3. OCR + Tables</span><span class="uic-v" id="st3">—</span></div>
+              <div class="uic-row"><span class="uic-k">4. Entités</span><span class="uic-v" id="st4">—</span></div>
+              <div class="uic-row"><span class="uic-k">5. Enreg. ATD</span><span class="uic-v" id="st5">—</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── VIEW: DOCUMENTS ──────────────────────────── -->
+    <div id="v-documents" class="view">
+      <div class="docs-toolbar">
+        <span class="section-title" id="docs-count-lbl">Documents</span>
+        <div class="ml-auto flex-row">
+          <button class="btn btn-ghost btn-sm" onclick="loadDocuments()">↻ Actualiser</button>
+        </div>
+      </div>
+      <div style="padding:24px 32px;flex:1;overflow-y:auto">
+        <div id="docs-wrap"><div class="loading-state"><div class="spinner"></div> Chargement…</div></div>
+      </div>
+    </div>
+
+    <!-- ── VIEW: SEARCH ─────────────────────────────── -->
+    <div id="v-search" class="view">
+      <div class="search-bar">
+        <div class="frow">
+          <div class="field">
+            <label class="flabel">Numéro ATD</label>
+            <input class="finput" id="s-atd" placeholder="ATD-2024-…"/>
+          </div>
+          <div class="field">
+            <label class="flabel">Numéro RC</label>
+            <input class="finput" id="s-rc" placeholder="RC-2024-…"/>
+          </div>
+          <div class="field">
+            <label class="flabel">Nom débiteur</label>
+            <input class="finput" id="s-name" placeholder="ex: BENALI"/>
+          </div>
+          <button class="btn btn-acid" onclick="doSearch()">⌕ Chercher</button>
+        </div>
+      </div>
+      <div class="search-results" id="search-results">
+        <div class="empty-state">
+          <div class="empty-icon">⌕</div>
+          <div class="empty-title">Recherche ATD</div>
+          <div class="empty-sub">Saisir un numéro ATD, RC ou nom pour commencer</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── VIEW: RECONCILIATION ─────────────────────── -->
+    <div id="v-reconcile" class="view">
+      <div class="rec-toolbar">
+        <div class="field" style="max-width:360px">
+          <label class="flabel">Document à rapprocher</label>
+          <select class="finput" id="rec-sel">
+            <option value="">— Sélectionner un document complété —</option>
+          </select>
+        </div>
+        <button class="btn btn-acid" onclick="doReconcile()">⇌ Lancer le rapprochement</button>
+      </div>
+      <div id="rec-summary-bar" style="display:none" class="rec-summary-bar">
+        <div class="rsb-cell acid">
+          <div class="rsb-val" id="rs-total">—</div>
+          <div class="rsb-lbl">Enregistrements ATD</div>
+          <div class="rsb-bar"><div class="rsb-fill" style="width:100%"></div></div>
+        </div>
+        <div class="rsb-cell green">
+          <div class="rsb-val" id="rs-matched">—</div>
+          <div class="rsb-lbl">Correspondances</div>
+          <div class="rsb-bar"><div class="rsb-fill" id="rs-fill" style="width:0%"></div></div>
+        </div>
+        <div class="rsb-cell red">
+          <div class="rsb-val" id="rs-unmatched">—</div>
+          <div class="rsb-lbl">Non trouvés</div>
+          <div class="rsb-bar"><div class="rsb-fill" id="rs-unfill" style="width:0%"></div></div>
+        </div>
+        <div class="rsb-cell blue">
+          <div class="rsb-val" id="rs-rate">—</div>
+          <div class="rsb-lbl">Taux de correspondance</div>
+          <div class="rsb-bar"><div class="rsb-fill" id="rs-ratebar" style="width:0%;background:var(--blue)"></div></div>
+        </div>
+      </div>
+      <div class="rec-list" id="rec-list">
+        <div class="empty-state">
+          <div class="empty-icon">⇌</div>
+          <div class="empty-title">Rapprochement ATD</div>
+          <div class="empty-sub">Sélectionner un document et lancer l'analyse</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── VIEW: WATCHER ──────────────────────────── -->
+    <div id="v-watcher" class="view">
+      <div style="flex:1;overflow-y:auto;padding:28px 32px;display:flex;flex-direction:column;gap:20px">
+
+        <!-- Title + status pill -->
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px">
+          <div>
+            <div style="font-family:var(--font-display);font-size:1.6rem;font-weight:600;margin-bottom:4px">
+              Surveillance automatique
+            </div>
+            <div style="font-size:11px;color:var(--text2)">
+              Dépose un PDF dans le dossier surveillé — traitement automatique sans intervention
+            </div>
+          </div>
+          <div id="watcher-pill" class="watcher-status-pill">
+            <div class="ws-dot" id="ws-dot"></div>
+            <div>
+              <div class="ws-label" id="ws-label">Inactif</div>
+              <div class="ws-sub" id="ws-sub">Non démarré</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Stats row -->
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">
+          <div class="wstat">
+            <div class="wstat-val" id="wst-count">0</div>
+            <div class="wstat-lbl">Fichiers traités</div>
+          </div>
+          <div class="wstat">
+            <div class="wstat-val" id="wst-last" style="font-size:1rem;padding-top:6px">—</div>
+            <div class="wstat-lbl">Dernier fichier</div>
+          </div>
+          <div class="wstat">
+            <div class="wstat-val" id="wst-since" style="font-size:1rem;padding-top:6px">—</div>
+            <div class="wstat-lbl">Démarré à</div>
+          </div>
+        </div>
+
+        <!-- Config card -->
+        <div style="background:var(--bg1);border:1px solid var(--border);border-radius:var(--r);overflow:hidden">
+          <div style="padding:9px 16px;background:var(--bg2);border-bottom:1px solid var(--border);font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--text3)">
+            Configuration du dossier
+          </div>
+          <div style="padding:18px 16px;display:flex;flex-direction:column;gap:14px">
+            <div class="frow">
+              <div class="field">
+                <label class="flabel">Chemin du dossier surveillé</label>
+                <input class="finput" id="w-dir" placeholder="watched_pdfs" value="watched_pdfs"/>
+              </div>
+              <button class="btn btn-ghost btn-sm" onclick="changeWatchDir()" style="flex-shrink:0;margin-bottom:0">
+                ✎ Changer
+              </button>
+            </div>
+            <div style="display:flex;gap:10px;align-items:center">
+              <button class="btn btn-acid" id="w-start-btn" onclick="startWatcher()">▶ Démarrer</button>
+              <button class="btn btn-ghost" id="w-stop-btn" onclick="stopWatcher()" disabled>◼ Arrêter</button>
+              <button class="btn btn-ghost btn-sm" onclick="pollWatcher()" style="margin-left:auto">↻ Actualiser</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Activity log -->
+        <div style="background:var(--bg1);border:1px solid var(--border);border-radius:var(--r);overflow:hidden">
+          <div style="padding:9px 16px;background:var(--bg2);border-bottom:1px solid var(--border);font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--text3);display:flex;align-items:center;justify-content:space-between">
+            <span>Journal d'activité</span>
+            <button class="btn btn-ghost btn-xs" onclick="clearWatchLog()">Effacer</button>
+          </div>
+          <div id="wl-body" style="padding:12px 16px;font-family:var(--font-mono);font-size:11px;min-height:120px;max-height:300px;overflow-y:auto;display:flex;flex-direction:column;gap:4px">
+            <div class="wl-entry">
+              <span class="wl-time">—</span>
+              <span class="wl-text">En attente de démarrage…</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </div><!-- /content -->
+</div><!-- /shell -->
+
+<!-- MODAL: Document detail -->
+<div class="overlay" id="modal-doc" onclick="e=>e.target===this&&closeModal('modal-doc')">
+  <div class="modal">
+    <div class="modal-hd">
+      <span class="modal-hd-title" id="modal-doc-title">Détail</span>
+      <button class="modal-close" onclick="closeModal('modal-doc')">✕</button>
+    </div>
+    <div class="modal-bd" id="modal-doc-body"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ════════════════════════════════════════════════════
+// CONFIG
+// ════════════════════════════════════════════════════
+const API = 'http://localhost:8000';
+
+// ════════════════════════════════════════════════════
+// API
+// ════════════════════════════════════════════════════
+async function api(path, opts = {}) {
+  const r = await fetch(API + path, opts);
+  if (!r.ok) {
+    const j = await r.json().catch(() => ({}));
+    throw new Error(j.detail || `HTTP ${r.status}`);
+  }
+  return r.json();
+}
+
+// ════════════════════════════════════════════════════
+// UTILITIES
+// ════════════════════════════════════════════════════
+function esc(s) {
+  return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+function fmtDate(s) {
+  if (!s) return '—';
+  const d = new Date(s);
+  return d.toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit',year:'2-digit'}) + ' '
+       + d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+}
+function fmtStatus(s) {
+  if (s === 'completed')  return '<span class="badge b-green">Complété</span>';
+  if (s === 'processing') return '<span class="badge b-amber">En cours</span>';
+  if (s === 'failed')     return '<span class="badge b-red">Échoué</span>';
+  return `<span class="badge b-dim">${esc(s)}</span>`;
+}
+function fmtBytes(n) {
+  if (n < 1024) return n + ' o';
+  if (n < 1024**2) return (n/1024).toFixed(1) + ' Ko';
+  return (n/1024**2).toFixed(1) + ' Mo';
+}
+
+let toastT;
+function toast(msg, type = 'ok') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = type;
+  el.style.display = 'block';
+  clearTimeout(toastT);
+  toastT = setTimeout(() => el.style.display = 'none', 4500);
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+document.querySelectorAll('.overlay').forEach(o =>
+  o.addEventListener('click', e => { if (e.target === o) o.classList.remove('open'); })
+);
+
+// ════════════════════════════════════════════════════
+// ROUTER
+// ════════════════════════════════════════════════════
+const VIEW_LABELS = {
+  dashboard: 'Tableau de bord',
+  upload:    'Importer PDF',
+  documents: 'Documents',
+  search:    'Rechercher',
+  reconcile: 'Rapprochement',
+  watcher:   'Surveillance automatique',
+};
+
+function navigate(view) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('v-' + view).classList.add('active');
+  document.querySelectorAll('.rail-btn, .pnav-item').forEach(el => {
+    el.classList.toggle('active', el.dataset.view === view);
+  });
+  document.getElementById('topbar-page').textContent = VIEW_LABELS[view] || view;
+
+  if (view === 'dashboard')  loadDashboard();
+  if (view === 'documents')  loadDocuments();
+  if (view === 'watcher')    { pollWatcher(); startWatcherPoll(); }
+  if (view === 'reconcile')  loadReconcileSel();
+}
+
+document.querySelectorAll('[data-view]').forEach(el =>
+  el.addEventListener('click', () => navigate(el.dataset.view))
+);
+
+// ════════════════════════════════════════════════════
+// HEALTH
+// ════════════════════════════════════════════════════
+async function checkHealth() {
+  const pip = document.getElementById('health-pip');
+  const ps  = document.getElementById('ps-api');
+  try {
+    await api('/health');
+    pip.className = 'health-pip up';
+    ps.textContent = 'En ligne';
+    ps.style.color = 'var(--acid)';
+  } catch {
+    pip.className = 'health-pip down';
+    ps.textContent = 'Hors ligne';
+    ps.style.color = 'var(--red)';
+  }
+}
+
+// ════════════════════════════════════════════════════
+// DASHBOARD
+// ════════════════════════════════════════════════════
+async function loadDashboard() {
+  try {
+    const docs = await api('/documents');
+
+    const done = docs.filter(d => d.processing_status === 'completed').length;
+    const proc = docs.filter(d => d.processing_status === 'processing').length;
+    const fail = docs.filter(d => d.processing_status === 'failed').length;
+
+    document.getElementById('kd-docs').textContent  = docs.length;
+    document.getElementById('kd-done').textContent  = done;
+    document.getElementById('kd-proc').textContent  = proc;
+    document.getElementById('kd-fail').textContent  = fail;
+
+    // Panel stats
+    document.getElementById('ps-docs').textContent  = docs.length;
+    document.getElementById('ps-done').textContent  = done;
+    document.getElementById('pnav-docs-count').textContent  = docs.length;
+
+    const wrap = document.getElementById('dash-docs-wrap');
+    if (!docs.length) {
+      wrap.innerHTML = `<div class="empty-state"><div class="empty-icon">▤</div>
+        <div class="empty-title">Aucun document</div>
+        <div class="empty-sub">Importez un PDF pour commencer le traitement</div></div>`;
+      return;
+    }
+    wrap.innerHTML = renderDocsTable(docs.slice(0, 8));
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+function renderDocsTable(docs) {
+  return `<div class="tbl-wrap"><div class="tbl-scroll"><table class="dt">
+    <thead><tr>
+      <th>#</th><th>Fichier</th><th>Pages</th><th>Statut</th>
+      <th>Importé</th><th>Traité</th><th></th>
+    </tr></thead>
+    <tbody>${docs.map(d => `<tr onclick="openDocModal(${d.id})">
+      <td class="col-id">${d.id}</td>
+      <td class="col-mono" style="max-width:220px">${esc(d.filename)}</td>
+      <td>${d.total_pages}</td>
+      <td>${fmtStatus(d.processing_status)}</td>
+      <td class="col-dim">${fmtDate(d.upload_date)}</td>
+      <td class="col-dim">${fmtDate(d.processed_date)}</td>
+      <td><button class="btn btn-ghost btn-xs" onclick="event.stopPropagation();openDocModal(${d.id})">Voir →</button></td>
+    </tr>`).join('')}</tbody>
+  </table></div></div>`;
+}
+
+// ════════════════════════════════════════════════════
+// DOCUMENT MODAL
+// ════════════════════════════════════════════════════
+async function openDocModal(id) {
+  document.getElementById('modal-doc').classList.add('open');
+  document.getElementById('modal-doc-title').textContent = `Document #${id}`;
+  document.getElementById('modal-doc-body').innerHTML =
+    `<div class="loading-state"><div class="spinner"></div> Chargement…</div>`;
+
+  try {
+    const [doc, recs] = await Promise.all([
+      api(`/document/${id}`),
+      api(`/records/${id}`).catch(() => ({ total: 0, records: [] }))
+    ]);
+
+    document.getElementById('modal-doc-title').textContent = esc(doc.filename);
+
+    let html = `<div class="modal-grid">
+      <div class="detail-block">
+        <div class="detail-block-title">Informations générales</div>
+        <div class="detail-row"><span class="dk">Statut</span><span class="dv">${fmtStatus(doc.processing_status)}</span></div>
+        <div class="detail-row"><span class="dk">Pages</span><span class="dv">${doc.total_pages}</span></div>
+        <div class="detail-row"><span class="dk">Enr. ATD</span><span class="dv" style="color:var(--acid)">${recs.total}</span></div>
+        <div class="detail-row"><span class="dk">Chemin</span><span class="dv mono" style="font-size:10px">${esc(doc.file_path)}</span></div>
+      </div>
+      <div class="detail-block">
+        <div class="detail-block-title">Dates</div>
+        <div class="detail-row"><span class="dk">Importé</span><span class="dv">${fmtDate(doc.upload_date)}</span></div>
+        <div class="detail-row"><span class="dk">Traité</span><span class="dv">${fmtDate(doc.processed_date)}</span></div>
+      </div>
+    </div>`;
+
+    if (doc.error_message) {
+      html += `<div class="error-box mb12">⚠ ${esc(doc.error_message)}</div>`;
+    }
+
+    if (recs.total > 0) {
+      html += `<div class="section-title mb12">Enregistrements ATD (${recs.total} — affichage 50 max)</div>
+      <div class="tbl-wrap"><div class="tbl-scroll"><table class="dt">
+        <thead><tr>
+          <th>Page</th><th>N° ATD</th><th>Débiteur</th><th>RC</th><th>Montant dû</th>
+        </tr></thead>
+        <tbody>${recs.records.slice(0, 50).map(r => `<tr>
+          <td class="col-id">${r.page_number}</td>
+          <td class="col-mono">${esc(r.atd_number) || '—'}</td>
+          <td>${esc(r.debtor_name) || '—'}</td>
+          <td class="col-mono">${esc(r.rc_number) || '—'}</td>
+          <td class="col-mono">${esc(r.amount_due) || '—'}</td>
+        </tr>`).join('')}</tbody>
+      </table></div></div>`;
+    }
+
+    document.getElementById('modal-doc-body').innerHTML = html;
+  } catch (e) {
+    document.getElementById('modal-doc-body').innerHTML =
+      `<div class="empty-state"><div class="empty-icon">⚠</div><div class="empty-sub">${esc(e.message)}</div></div>`;
+  }
+}
+
+// ════════════════════════════════════════════════════
+// DOCUMENTS VIEW
+// ════════════════════════════════════════════════════
+async function loadDocuments() {
+  try {
+    const docs = await api('/documents');
+    document.getElementById('docs-count-lbl').textContent = `${docs.length} document(s)`;
+    const wrap = document.getElementById('docs-wrap');
+    if (!docs.length) {
+      wrap.innerHTML = `<div class="empty-state">
+        <div class="empty-icon">▤</div>
+        <div class="empty-title">Aucun document</div>
+        <div class="empty-sub">Importez votre premier PDF</div></div>`;
+      return;
+    }
+    wrap.innerHTML = renderDocsTable(docs);
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+// ════════════════════════════════════════════════════
+// UPLOAD
+// ════════════════════════════════════════════════════
+let selectedFile = null;
+
+const dropzone  = document.getElementById('dropzone');
+const fileInput = document.getElementById('file-input');
+const uploadBtn = document.getElementById('upload-btn');
+const uploadHint = document.getElementById('upload-hint');
+
+dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('drag-over'); });
+dropzone.addEventListener('dragleave', ()  => dropzone.classList.remove('drag-over'));
+dropzone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropzone.classList.remove('drag-over');
+  if (e.dataTransfer.files[0]) setFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', () => { if (fileInput.files[0]) setFile(fileInput.files[0]); });
+
+function setFile(f) {
+  if (!f.name.toLowerCase().endsWith('.pdf')) { toast('Seuls les fichiers .pdf sont acceptés', 'err'); return; }
+  selectedFile = f;
+  document.getElementById('file-pill-wrap').innerHTML = `
+    <div class="file-pill mt8">
+      <span style="color:var(--red);font-size:14px">⬡</span>
+      <span class="file-pill-name">${esc(f.name)}</span>
+      <span class="file-pill-size">${fmtBytes(f.size)}</span>
+      <button class="btn btn-ghost btn-xs" onclick="clearFile()">✕</button>
+    </div>`;
+  uploadBtn.disabled = false;
+  uploadHint.textContent = 'Prêt — ' + fmtBytes(f.size);
+  resetSteps();
+}
+
+function clearFile() {
+  selectedFile = null;
+  fileInput.value = '';
+  document.getElementById('file-pill-wrap').innerHTML = '';
+  uploadBtn.disabled = true;
+  uploadHint.textContent = 'Sélectionner un PDF';
+  resetSteps();
+}
+
+function resetSteps() {
+  ['st1','st2','st3','st4','st5'].forEach(id => {
+    document.getElementById(id).textContent = '—';
+    document.getElementById(id).style.color = '';
+  });
+  document.getElementById('result-card').innerHTML =
+    '<div class="dimmed" style="font-size:11px">En attente d\'un fichier…</div>';
+}
+
+function setStep(id, text, ok = null) {
+  const el = document.getElementById(id);
+  el.textContent = text;
+  el.style.color = ok === true ? 'var(--acid)' : ok === false ? 'var(--red)' : 'var(--amber)';
+}
+
+function addLog(text, type = 'info') {
+  const body = document.getElementById('log-body');
+  const line = document.createElement('div');
+  line.className = 'log-line';
+  const now = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  line.innerHTML = `<span class="log-ts">${now}</span><span class="log-${type}">${esc(text)}</span>`;
+  body.appendChild(line);
+  body.scrollTop = body.scrollHeight;
+}
+
+async function doUpload() {
+  if (!selectedFile) return;
+  uploadBtn.disabled = true;
+  document.getElementById('upload-log').style.display = 'block';
+  document.getElementById('log-body').innerHTML = '';
+  dropzone.classList.add('scanning');
+
+  setStep('st1', '↻ En cours…');
+  setStep('st2', '— en attente');
+  setStep('st3', '— en attente');
+  setStep('st4', '— en attente');
+  setStep('st5', '— en attente');
+  addLog('Démarrage du pipeline OCR…', 'info');
+  addLog(`Fichier : ${selectedFile.name}`, 'info');
+
+  document.getElementById('result-card').innerHTML =
+    `<div style="display:flex;align-items:center;gap:8px">
+      <div class="spinner"></div>
+      <span class="dimmed" style="font-size:11px">Traitement en cours — cela peut prendre quelques minutes…</span>
+    </div>
+    <div class="prog-wrap mt8"><div class="prog-track"><div class="prog-fill prog-indeterminate"></div></div></div>`;
+
+  const form = new FormData();
+  form.append('file', selectedFile);
+
+  try {
+    addLog('Envoi du fichier au serveur…', 'info');
+    const res = await api('/upload', { method: 'POST', body: form });
+
+    dropzone.classList.remove('scanning');
+    setStep('st1', '✓ Fait', true);
+    setStep('st2', '✓ Fait', true);
+    setStep('st3', '✓ Fait', true);
+    setStep('st4', '✓ Fait', true);
+    setStep('st5', '✓ Fait', true);
+    addLog('Pipeline terminé avec succès', 'ok');
+    addLog(res.message, 'ok');
+
+    document.getElementById('result-card').innerHTML = `
+      <div class="uic-row"><span class="uic-k">Statut</span><span class="uic-v hi">Complété ✓</span></div>
+      <div class="uic-row"><span class="uic-k">Document ID</span><span class="uic-v mono">#${res.document_id}</span></div>
+      <div class="uic-row"><span class="uic-k">Fichier</span><span class="uic-v">${esc(res.filename)}</span></div>
+      <div class="uic-row"><span class="uic-k">Pages</span><span class="uic-v">${res.total_pages}</span></div>
+      <div style="margin-top:10px"><button class="btn btn-ghost btn-xs" onclick="openDocModal(${res.document_id})">Voir les détails →</button></div>`;
+
+    toast(`Doc #${res.document_id} traité avec succès`, 'ok');
+    clearFile();
+  } catch (e) {
+    dropzone.classList.remove('scanning');
+    addLog('Erreur : ' + e.message, 'err');
+    setStep('st1', '✗ Erreur', false);
+    document.getElementById('result-card').innerHTML =
+      `<div style="color:var(--red);font-size:11px">✗ Échec — ${esc(e.message)}</div>`;
+    uploadBtn.disabled = false;
+    toast(e.message, 'err');
+  }
+}
+
+// ════════════════════════════════════════════════════
+// SEARCH
+// ════════════════════════════════════════════════════
+['s-atd','s-rc','s-name'].forEach(id =>
+  document.getElementById(id).addEventListener('keydown', e => e.key === 'Enter' && doSearch())
+);
+
+async function doSearch() {
+  const atd  = document.getElementById('s-atd').value.trim();
+  const rc   = document.getElementById('s-rc').value.trim();
+  const name = document.getElementById('s-name').value.trim();
+  const el   = document.getElementById('search-results');
+
+  if (!atd && !rc && !name) { toast('Saisir au moins un critère', 'err'); return; }
+
+  el.innerHTML = `<div class="loading-state"><div class="spinner"></div> Recherche…</div>`;
+
+  try {
+    const params = new URLSearchParams();
+    if (rc)   params.append('rc_number', rc);
+    if (name) params.append('debtor_name', name);
+    const res = await api('/search?' + params);
+
+    if (!res.total) {
+      el.innerHTML = `<div class="empty-state">
+        <div class="empty-icon">⌕</div>
+        <div class="empty-title">Aucun résultat</div>
+        <div class="empty-sub">Modifier les critères de recherche</div></div>`;
+      return;
+    }
+
+    el.innerHTML = `<div class="section-title mb12">${res.total} résultat(s) trouvé(s)</div>
+    <div class="tbl-wrap"><div class="tbl-scroll"><table class="dt">
+      <thead><tr>
+        <th>Document</th><th>Page</th><th>N° ATD</th><th>Débiteur</th><th>RC</th><th>Montant dû</th>
+      </tr></thead>
+      <tbody>${res.results.map(r => `<tr>
+        <td class="col-mono dimmed" style="max-width:160px">${esc(r.filename)}</td>
+        <td class="col-id">${r.page_number}</td>
+        <td class="col-mono">${esc(r.atd_number) || '—'}</td>
+        <td>${esc(r.debtor_name) || '—'}</td>
+        <td class="col-mono">${esc(r.rc_number) || '—'}</td>
+        <td class="col-mono">${esc(r.amount_due) || '—'}</td>
+      </tr>`).join('')}</tbody>
+    </table></div></div>`;
+  } catch (e) {
+    el.innerHTML = `<div class="empty-state"><div class="empty-icon">⚠</div><div class="empty-sub">${esc(e.message)}</div></div>`;
+    toast(e.message, 'err');
+  }
+}
+
+// ════════════════════════════════════════════════════
+// RECONCILIATION
+// ════════════════════════════════════════════════════
+async function loadReconcileSel() {
+  try {
+    const docs = await api('/documents');
+    const done = docs.filter(d => d.processing_status === 'completed');
+    const sel  = document.getElementById('rec-sel');
+    sel.innerHTML = '<option value="">— Sélectionner un document complété —</option>'
+      + done.map(d => `<option value="${d.id}">${esc(d.filename)} — #${d.id}</option>`).join('');
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+async function doReconcile() {
+  const docId = document.getElementById('rec-sel').value;
+  if (!docId) { toast('Sélectionner un document', 'err'); return; }
+
+  const listEl = document.getElementById('rec-list');
+  const summEl = document.getElementById('rec-summary-bar');
+  summEl.style.display = 'none';
+  listEl.innerHTML = `<div class="loading-state"><div class="spinner"></div> Rapprochement en cours…</div>`;
+
+  try {
+    const [summary, result] = await Promise.all([
+      api(`/reconcile/${docId}/summary`),
+      api(`/reconcile/${docId}`)
+    ]);
+
+    // Summary bar
+    document.getElementById('rs-total').textContent    = summary.total_atd_records;
+    document.getElementById('rs-matched').textContent  = summary.matched;
+    document.getElementById('rs-unmatched').textContent= summary.unmatched;
+    document.getElementById('rs-rate').textContent     = summary.match_rate_pct + '%';
+    const pct = summary.match_rate_pct;
+    const unPct = summary.total_atd_records
+      ? Math.round(summary.unmatched / summary.total_atd_records * 100) : 0;
+    setTimeout(() => {
+      document.getElementById('rs-fill').style.width    = pct + '%';
+      document.getElementById('rs-unfill').style.width  = unPct + '%';
+      document.getElementById('rs-ratebar').style.width = pct + '%';
+    }, 50);
+    summEl.style.display = 'grid';
+
+    if (!result.total_matches) {
+      listEl.innerHTML = `<div class="empty-state">
+        <div class="empty-icon">⇌</div>
+        <div class="empty-title">Aucune correspondance</div>
+        <div class="empty-sub">Aucun enregistrement ATD n'a pu être rapproché dans la base clients</div></div>`;
+      return;
+    }
+
+    listEl.innerHTML = `<div class="flex-row mb12">
+      <span class="section-title">${result.total_matches} correspondance(s) — ${esc(result.filename)}</span>
+    </div>` + result.matches.map(renderMatch).join('');
+
+  } catch (e) {
+    listEl.innerHTML = `<div class="empty-state"><div class="empty-icon">⚠</div><div class="empty-sub">${esc(e.message)}</div></div>`;
+    toast(e.message, 'err');
+  }
+}
+
+function toggleMatch(card) {
+  card.classList.toggle('open');
+}
+
+function renderMatch(m) {
+  const s  = m.match_strength;
+  const sc = s === 3 ? 'strength-3' : s === 2 ? 'strength-2' : 'strength-1';
+  const dc = s === 3 ? 'on-3' : s === 2 ? 'on-2' : 'on-1';
+  const dots = [1,2,3].map(i => `<div class="sd${i <= s ? ' '+dc : ''}"></div>`).join('');
+  const badgeClass = s === 3 ? 'b-green' : s === 2 ? 'b-amber' : 'b-dim';
+
+  const custSt = m.customer_status === 'active'
+    ? '<span class="badge b-acid" style="font-size:8px">Actif</span>'
+    : '<span class="badge b-amber" style="font-size:8px">Suspendu</span>';
+
+  // Collapsed header — always visible
+  const headerFlags = `
+    <span class="mf-flag ${m.matched_atd  ? 'on' : 'off'}" style="font-size:8px">ATD</span>
+    <span class="mf-flag ${m.matched_rc   ? 'on' : 'off'}" style="font-size:8px">RC</span>
+    <span class="mf-flag ${m.matched_name ? 'on' : 'off'}" style="font-size:8px">Nom</span>`;
+
+  return `<div class="match-card ${sc}" onclick="toggleMatch(this)">
+
+    <!-- ── Collapsed row (always visible) ── -->
+    <div class="match-header">
+      <span class="match-chevron">▶</span>
+      <span class="mh-atd">${esc(m.atd_number) || '<span style="color:var(--text3)">—</span>'}</span>
+      <span class="mh-name">${esc(m.atd_debtor_name) || '—'} → ${esc(m.customer_name)}</span>
+      <div class="mh-flags">${headerFlags}</div>
+      <span class="badge ${badgeClass}" style="font-size:8px;flex-shrink:0">${esc(m.match_type)}</span>
+      <span class="mh-page">p.${m.page_number}</span>
+      <div class="strength-dots" style="flex-shrink:0">${dots}</div>
+    </div>
+
+    <!-- ── Expanded body (visible when .open) ── -->
+    <div class="match-body">
+      <div class="match-grid">
+        <div class="match-side left">
+          <div class="match-src">
+            <span>Enregistrement OCR</span>
+            <span class="badge b-dim" style="font-size:8px">p.${m.page_number} · ligne ${m.row_index}</span>
+          </div>
+          <div class="match-fields">
+            <div class="mf-row">
+              <span class="mf-k">N° ATD</span>
+              <span class="mf-v mono ${m.matched_atd ? 'hi' : ''}">${esc(m.atd_number) || '<em style="color:var(--text3)">—</em>'}</span>
+              <div class="mf-indicator ${m.matched_atd ? 'on' : 'off'}"></div>
+            </div>
+            <div class="mf-row">
+              <span class="mf-k">Débiteur</span>
+              <span class="mf-v ${m.matched_name ? 'hi' : ''}">${esc(m.atd_debtor_name) || '<em style="color:var(--text3)">—</em>'}</span>
+              <div class="mf-indicator ${m.matched_name ? 'on' : 'off'}"></div>
+            </div>
+            <div class="mf-row">
+              <span class="mf-k">RC</span>
+              <span class="mf-v mono ${m.matched_rc ? 'hi' : ''}">${esc(m.atd_rc_number) || '<em style="color:var(--text3)">—</em>'}</span>
+              <div class="mf-indicator ${m.matched_rc ? 'on' : 'off'}"></div>
+            </div>
+            <div class="mf-row">
+              <span class="mf-k">Montant dû</span>
+              <span class="mf-v mono">${esc(m.amount_due) || '—'}</span>
+            </div>
+          </div>
+        </div>
+        <div class="match-divider">⇌</div>
+        <div class="match-side">
+          <div class="match-src">
+            <span>Client référence</span>
+            ${custSt}
+          </div>
+          <div class="match-fields">
+            <div class="mf-row">
+              <span class="mf-k">N° ATD</span>
+              <span class="mf-v mono ${m.matched_atd ? 'hi' : ''}">${esc(m.customer_atd_number) || '—'}</span>
+              <div class="mf-indicator ${m.matched_atd ? 'on' : 'off'}"></div>
+            </div>
+            <div class="mf-row">
+              <span class="mf-k">Nom complet</span>
+              <span class="mf-v ${m.matched_name ? 'hi' : ''}">${esc(m.customer_name)}</span>
+              <div class="mf-indicator ${m.matched_name ? 'on' : 'off'}"></div>
+            </div>
+            <div class="mf-row">
+              <span class="mf-k">RC</span>
+              <span class="mf-v mono ${m.matched_rc ? 'hi' : ''}">${esc(m.customer_rc)}</span>
+              <div class="mf-indicator ${m.matched_rc ? 'on' : 'off'}"></div>
+            </div>
+            <div class="mf-row">
+              <span class="mf-k">Agence</span>
+              <span class="mf-v">${esc(m.branch || '')}${m.city ? ', ' + esc(m.city) : ''}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="match-footer">
+        <div class="mf-flags">
+          <span class="mf-flag ${m.matched_atd  ? 'on' : 'off'}">ATD</span>
+          <span class="mf-flag ${m.matched_rc   ? 'on' : 'off'}">RC</span>
+          <span class="mf-flag ${m.matched_name ? 'on' : 'off'}">Nom</span>
+        </div>
+        <span class="badge ${badgeClass} ml-auto" style="font-size:9px">${esc(m.match_type)}</span>
+        <div class="strength-dots">${dots}</div>
+      </div>
+    </div>
+
+  </div>`;
+}
+
+// ════════════════════════════════════════════════════
+// CUSTOMERS
+// ════════════════════════════════════════════════════
+
+// ════════════════════════════════════════════════════
+// WATCHER
+// ════════════════════════════════════════════════════
+
+let _watcherPollTimer = null;
+
+function startWatcherPoll() {
+  // Poll every 4 seconds while on the watcher view
+  clearInterval(_watcherPollTimer);
+  _watcherPollTimer = setInterval(() => {
+    if (document.getElementById('v-watcher').classList.contains('active')) {
+      pollWatcher(true); // silent=true, no toast on routine polls
+    } else {
+      clearInterval(_watcherPollTimer);
+    }
+  }, 4000);
+}
+
+function addWatchLog(text, type = '') {
+  const body = document.getElementById('wl-body');
+  const now  = new Date().toLocaleTimeString('fr-FR', {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  const entry = document.createElement('div');
+  entry.className = 'wl-entry';
+  entry.innerHTML = `<span class="wl-time">${now}</span><span class="wl-text ${type}">${esc(text)}</span>`;
+  body.appendChild(entry);
+  body.scrollTop = body.scrollHeight;
+  // Keep max 100 entries
+  while (body.children.length > 100) body.removeChild(body.firstChild);
+}
+
+function clearWatchLog() {
+  document.getElementById('wl-body').innerHTML = '';
+}
+
+function applyWatcherStatus(s) {
+  const pill  = document.getElementById('watcher-pill');
+  const dot   = document.getElementById('ws-dot');
+  const label = document.getElementById('ws-label');
+  const sub   = document.getElementById('ws-sub');
+  const badge = document.getElementById('pnav-watcher-badge');
+  const startBtn = document.getElementById('w-start-btn');
+  const stopBtn  = document.getElementById('w-stop-btn');
+
+  if (s.running) {
+    pill.classList.add('running');
+    dot.style.background = '';
+    label.textContent = 'Actif';
+    sub.textContent   = s.watch_dir || '';
+    badge.textContent = 'ON';
+    badge.style.color = 'var(--acid)';
+    badge.style.borderColor = 'rgba(168,255,62,.2)';
+    badge.style.background  = 'var(--acid-dim)';
+    startBtn.disabled = true;
+    stopBtn.disabled  = false;
+  } else {
+    pill.classList.remove('running');
+    label.textContent = 'Inactif';
+    sub.textContent   = s.error ? '⚠ ' + s.error : 'Non démarré';
+    badge.textContent = 'OFF';
+    badge.style.color = '';
+    badge.style.borderColor = '';
+    badge.style.background  = '';
+    startBtn.disabled = false;
+    stopBtn.disabled  = true;
+  }
+
+  document.getElementById('wst-count').textContent = s.processed_count ?? 0;
+
+  if (s.last_processed) {
+    document.getElementById('wst-last').textContent = s.last_processed.filename || '—';
+  }
+  if (s.started_at) {
+    document.getElementById('wst-since').textContent =
+      new Date(s.started_at).toLocaleTimeString('fr-FR', {hour:'2-digit',minute:'2-digit'});
+  }
+
+  if (s.watch_dir) {
+    document.getElementById('w-dir').value = s.watch_dir;
+  }
+}
+
+let _lastProcessedCount = 0;
+
+async function pollWatcher(silent = false) {
+  try {
+    const s = await api('/watcher/status');
+    applyWatcherStatus(s);
+
+    // Detect a newly processed file since last poll
+    if (s.processed_count > _lastProcessedCount) {
+      const diff = s.processed_count - _lastProcessedCount;
+      if (s.last_processed) {
+        addWatchLog(
+          `✓ ${s.last_processed.filename} traité — ${s.last_processed.atd_records} enr. ATD (doc #${s.last_processed.document_id})`,
+          'ok'
+        );
+      } else {
+        addWatchLog(`✓ ${diff} fichier(s) traité(s)`, 'ok');
+      }
+      _lastProcessedCount = s.processed_count;
+    }
+  } catch (e) {
+    if (!silent) toast(e.message, 'err');
+  }
+}
+
+async function startWatcher() {
+  const dir = document.getElementById('w-dir').value.trim() || 'watched_pdfs';
+  try {
+    const s = await api('/watcher/start', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ watch_dir: dir })
+    });
+    applyWatcherStatus(s);
+    addWatchLog(`Surveillance démarrée — dossier : ${s.watch_dir}`, 'ok');
+    toast('Surveillance démarrée', 'ok');
+    startWatcherPoll();
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+async function stopWatcher() {
+  try {
+    const s = await api('/watcher/stop', { method: 'POST' });
+    applyWatcherStatus(s);
+    addWatchLog('Surveillance arrêtée.', 'skip');
+    toast('Surveillance arrêtée', 'ok');
+    clearInterval(_watcherPollTimer);
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+async function changeWatchDir() {
+  const dir = document.getElementById('w-dir').value.trim();
+  if (!dir) { toast('Saisir un chemin de dossier', 'err'); return; }
+  try {
+    const s = await api('/watcher/dir', {
+      method: 'PUT',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ watch_dir: dir })
+    });
+    applyWatcherStatus(s);
+    addWatchLog(`Dossier changé → ${s.watch_dir}`, 'ok');
+    toast('Dossier mis à jour', 'ok');
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+// ════════════════════════════════════════════════════
+// INIT
+// ════════════════════════════════════════════════════
+checkHealth();
+setInterval(checkHealth, 30_000);
+loadDashboard();
+</script>
+</body>
+</html>
